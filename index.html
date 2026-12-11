@@ -62,9 +62,9 @@ button{font:inherit;color:inherit}
 </style>
 <section id="gate" class="gate" hidden>
   <h1>연결 코드를 넣어 주세요</h1>
-  <p>PC의 AI 허브가 올린 숫자를 보려면 연결 코드가 필요해요. 한 번 넣으면 이 브라우저가 기억해요. (연결 링크로 들어오면 자동으로 들어가요)</p>
+  <p>PC의 AI 허브 앱 → 설정 → '폰·웹으로 보내기'에 보이는 연결 코드(알파벳 하나 + 숫자 12개)를 넣어 주세요. 한 번 넣으면 이 브라우저가 기억해요.</p>
   <form id="gate-form">
-    <input id="gate-token" autocomplete="off" spellcheck="false" placeholder="연결 코드">
+    <input id="gate-token" autocomplete="off" spellcheck="false" placeholder="예: K-3829-1047-5563" autocapitalize="characters" inputmode="text">
     <div id="gate-err" class="err"></div>
     <button class="btn" type="submit">보기</button>
   </form>
@@ -118,10 +118,19 @@ button{font:inherit;color:inherit}
 <script>
 {
   // ── 저장소 연결 ──
-  // 이 페이지에는 주소·키·토큰을 하나도 넣지 않는다. 처음 한 번 '연결 링크'(#c=…)나 '연결 코드'로 받아
-  // 이 브라우저에만 저장한다. 연결 코드 = base64(JSON {u: 저장소 주소, k: 공개 키, t: 읽기 토큰})
+  // 0.6.0: 연결 코드는 두 가지
+  //  ① 짧은 코드 = 알파벳 1 + 숫자 12(예 K-3829-1047-5563, 대소문자·줄표·띄어쓰기 상관없음) → 기본 저장소(아래 주소·공개 키)에서 그 칸만 읽음
+  //  ② 긴 코드 = base64(JSON {u: 저장소 주소, k: 공개 키, t: 읽기 열쇠}) → 내 저장소를 쓰는 사람·옛 코드
+  // 아래 둘은 '공개 키'(누구나 봐도 되는 키)라 페이지에 둔다. 숫자를 읽으려면 반드시 연결 코드가 있어야 한다.
+  const DEFAULT_URL = "https://jpseslzbbblomhtmjpty.supabase.co";
+  const DEFAULT_KEY = "sb_publishable_RWPSBZpFt3N1E3jqllPJBQ_RvxSQwPn";
   const LS = 'aihub.conn';
-  const decode = (code) => { try { const o = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); return (o && o.u && o.k && o.t) ? o : null; } catch { return null; } };
+  const decode = (code) => {
+    const raw = String(code || '').trim();
+    const short = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (/^[A-Z][0-9]{12}$/.test(short)) return { u: DEFAULT_URL, k: DEFAULT_KEY, t: short };
+    try { const o = JSON.parse(decodeURIComponent(escape(atob(raw)))); return (o && o.u && o.k && o.t) ? o : null; } catch { return null; }
+  };
   const REFRESH_MS = 20000;
 
   const $ = (s) => document.querySelector(s);
@@ -276,7 +285,7 @@ button{font:inherit;color:inherit}
     e.preventDefault();
     const v = $('#gate-token').value.trim();
     const c = decode(v);
-    if (!c) { $('#gate-err').textContent = '연결 코드가 아니에요. 받은 연결 링크로 다시 들어오거나, 연결 코드를 통째로 붙여 넣어 주세요.'; return; }
+    if (!c) { $('#gate-err').textContent = '연결 코드가 아니에요. PC 앱 설정의 연결 코드(예: K-3829-1047-5563)를 넣어 주세요.'; return; }
     conn = c; try { localStorage.setItem(LS, v); } catch {}
     load();
   });
